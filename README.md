@@ -1,7 +1,5 @@
 # R-Genie: Image Editing from Implicit Instructions via Latent Intention-to-Visual Conditioning
 
-[Project Page](https://dongzhang89.github.io/RGenie.github.io/)
-
 R-Genie is a 1.3B image editor built on Show-o for instructions that imply the target or operation. It infers the intended edit from the source image and instruction, grounds it in the relevant region, and uses that visual condition to guide discrete diffusion.
 
 ![Explicit and implicit editing instructions and how R-Genie grounds an implicit edit](docs/images/motivation.svg)
