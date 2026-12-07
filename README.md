@@ -36,64 +36,67 @@ The same instructions are used to compare R-Genie with unified multimodal models
 
 ![R-Genie compared with VILA-U, Emu-3, OmniGen, and SEED-X on the same implicit instructions](docs/images/unified-model-comparison.png)
 
-## Repository Structure
+## Code
+
+The implementation caches frozen Qwen3.5-4B features from each source image and instruction. The training and inference entry points use those features to condition a Show-o decoder. See the [architecture notes](docs/rgenie_architecture.md).
 
 ```text
-configs/
-  RGenie_tuning_for_editing.yaml
-docs/
-  images/
-  rgenie_architecture.md
-models/
-  RGenie.py
-  rgenie_components.py
-  modeling_showo.py
-  modeling_magvitv2.py
-  phi.py
-training/
-  train_edit.py
-  rgenie_pipeline.py
-  edit_dataset.py
-  prompting_utils.py
-  utils.py
+configs/rgenie.yaml               Training and inference settings
+training/train_rgenie.py          Distributed training
+training/infer_rgenie.py          Inference with a trained checkpoint
+training/cache_qwen_features.py   Source-only Qwen3.5 feature extraction
+training/cache_edit_tokens.py     MAGVIT-v2 token extraction for training pairs
+scripts/prepare_reditbench.py     Parquet preprocessing
 ```
 
-## Data Format
+### Prepare the data and Show-o weights
 
-The training code expects the following layout under `data/`.
-
-```text
-data/
-  imgs/
-  gt/
-  editing_instruction_dict.json
-```
-
-`imgs/` stores source images, `gt/` stores target edited images, and `editing_instruction_dict.json` maps image ids to instructions.
-
-## Model Components
-
-Download or prepare the following model folders:
-
-- `hf_model/show-o`
-- `hf_model/magvitv2`
-- `hf_model/phi-1_5`
-- `hf_model/R-Genie`
-
-The current training entrypoint uses `configs/RGenie_tuning_for_editing.yaml` by default.
-
-## Training
+Use a Linux environment with CUDA and a CUDA-enabled PyTorch build. Install the Show-o dependencies in that environment.
 
 ```bash
-deepspeed --master_port=24999 training/train_edit.py config=./configs/RGenie_tuning_for_editing.yaml exp_name=showo-edit
+python -m pip install -r requirements.txt
+hf download hlf2001/REditBench --repo-type dataset \
+  --revision 73f60f5dc722a6daf75f113d4332bcc2663444c1 \
+  --include 'data/*.parquet' --local-dir data/REditBench-parquet
+python -m scripts.prepare_reditbench --parquet data/REditBench-parquet
+python -m scripts.fetch_pretrained
+python -m torch.distributed.run --standalone --nproc_per_node=2 \
+  --module training.cache_edit_tokens --data artifacts/reditbench \
+  --manifests artifacts/reditbench/manifests --vq hf_model/magvitv2 \
+  --output artifacts/reditbench/tokens
 ```
 
-You can also run:
+Preparation takes a seeded 500-sample validation subset from the published training split and keeps the published test split intact.
+
+### Cache Qwen3.5 features
+
+Use a separate CUDA-enabled environment with the newer Transformers version listed in `requirements-qwen.txt`. Run these commands from the repository root.
 
 ```bash
-bash run.sh
+python -m pip install -r requirements-qwen.txt
+hf download Qwen/Qwen3.5-4B --revision 851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a \
+  --local-dir hf_model/Qwen3.5-4B
+python -m training.cache_qwen_features --model hf_model/Qwen3.5-4B \
+  --data artifacts/reditbench --manifests artifacts/reditbench/manifests \
+  --output artifacts/reditbench/qwen-features
 ```
 
-## Architecture Notes
+### Train R-Genie
 
-See [docs/rgenie_architecture.md](docs/rgenie_architecture.md) for notes on the training code in this repository.
+Switch back to the Show-o environment. The default configuration uses two GPUs and writes the validation-selected checkpoint to `runs/rgenie/best.pt`.
+
+```bash
+bash run.sh --config configs/rgenie.yaml
+```
+
+The launcher runs `training.train_rgenie` with PyTorch distributed training. Add `--resume` to continue the same run from `latest.pt`.
+
+### Run inference
+
+Use the training run's configuration and checkpoint. Inference reads only the source images and instructions from the requested split and writes edited PNGs and RAB attention maps.
+
+```bash
+python -m training.infer_rgenie --config runs/rgenie/config.yaml \
+  --checkpoint runs/rgenie/best.pt --data artifacts/reditbench --split test \
+  --output results/rgenie
+```

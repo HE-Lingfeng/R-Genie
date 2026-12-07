@@ -1,41 +1,13 @@
-# R-Genie Code Architecture
+# R-Genie Implementation
 
-This repo keeps the editing path aligned with the paper's three-stage logic:
+R-Genie uses frozen Qwen3.5-4B features and a Show-o discrete diffusion decoder. [Architecture figure](arch.pdf)
 
-1. Multimodal tokenization: `training/rgenie_pipeline.py` builds the tokenizer, prompting helper, VQ tokenizer, and masked target tokens.
-2. Reasoning-to-visual modulation: `models/rgenie_components.py` implements HRM and RAB on hidden embeddings, not on vocabulary logits.
-3. Discrete diffusion reconstruction: `training/train_edit.py` trains masked target-token prediction, conditioned on source-image tokens and the instruction.
+1. `training/cache_qwen_features.py` reads each source image and instruction with Qwen3.5-4B. It saves the hidden state at the target cue and the native visual token grid.
+2. `models/editor.py` projects the readout into latent intention states. The Hierarchical Reasoning Module (HRM) incorporates global image context. The Reasoning-Attention Bridge (RAB) pools local visual features and provides the attention map used to initialize the inference mask.
+3. `training/train_rgenie.py` trains Show-o adapters and the conditioning modules. Training uses masked target-token reconstruction and hybrid alignment between source tokens and instructions. A fixed validation masking recipe selects `best.pt`.
+4. `training/infer_rgenie.py` masks source tokens selected by RAB, reconstructs those tokens, and decodes the edited image with MAGVIT-v2.
 
-## Main Files
+`scripts/prepare_reditbench.py` builds the manifests from the public Parquet shards. `training/cache_edit_tokens.py` caches MAGVIT-v2 source and target tokens for training and validation. Preprocessing verifies image hashes, and training and inference verify that their caches match the manifests.
 
-- `training/train_edit.py`: thin training entrypoint. It owns orchestration only: config, loading, DeepSpeed, epoch loop, logging, checkpointing.
-- `training/rgenie_pipeline.py`: reusable training pipeline utilities: config validation, model loading, LoRA policy, DeepSpeed config, batch preparation.
-- `training/edit_dataset.py`: editing dataset adapter for `imgs/`, `gt/`, and `editing_instruction_dict.json`.
-- `models/RGenie.py`: model wrapper around Show-o/Phi. It extracts hidden states, applies reasoning modulation, projects to logits, and computes reconstruction loss.
-- `models/rgenie_components.py`: paper-specific HRM/RAB module.
-
-## Data Contract
-
-The editing dataset expects:
-
-```text
-data/
-  imgs/
-  gt/
-  editing_instruction_dict.json
-```
-
-Image filenames in `imgs/` and `gt/` must match. The JSON keys may use the raw image id, the id with leading zeros removed, or the full image stem.
-
-## Training Contract
-
-The training step follows masked latent modeling:
-
-```text
-source image -> source visual tokens -> conditioning tokens for RAB/HRM
-target image -> target visual tokens -> mask schedule -> masked target input + labels
-instruction + masked target -> Show-o sequence -> R-Genie logits -> CE on masked target tokens
-```
-
-LoRA is applied to the configured LLM projection layers. R-Genie's reasoning modulation layers remain trainable through the `reasoning_modulator` name prefix.
-
+- [REditBench editing examples](dataset_sample.pdf)
+- [Qualitative comparisons with instruction-based and unified multimodal models](results.pdf)

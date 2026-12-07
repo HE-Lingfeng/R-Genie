@@ -14,6 +14,7 @@ wandb/
 *.pt
 *.pth
 *.safetensors
+/hf_model/Qwen3.5-4B/
 
 # Local/private manuscript and temporary extracted figures
 /RGenie_IJCV_version__Copy_.pdf
