@@ -1,5 +1,7 @@
 # R-Genie: Image Editing from Implicit Instructions via Latent Intention-to-Visual Conditioning
 
+[![REditBench dataset on Hugging Face](https://img.shields.io/badge/Hugging%20Face-REditBench-FFD21E?logo=huggingface)](https://huggingface.co/datasets/hlf2001/REditBench)
+
 R-Genie is a 6.1B image editor built on Show-o for instructions that imply the target or operation. It infers the intended edit from the source image and instruction, grounds it in the relevant region, and uses that visual condition to guide discrete diffusion.
 
 ![Explicit and implicit editing instructions and how R-Genie grounds an implicit edit](docs/images/motivation.svg)
@@ -13,6 +15,8 @@ R-Genie is a 6.1B image editor built on Show-o for instructions that imply the t
 ![R-Genie pipeline from latent intention states through HRM and RAB to discrete diffusion](docs/images/architecture.svg)
 
 ## REditBench
+
+Download the [REditBench Parquet release on Hugging Face](https://huggingface.co/datasets/hlf2001/REditBench).
 
 REditBench contains 1,070 source-image, implicit-instruction, and target-image triples with pixel-level edit masks and annotations for editing operations and reasoning categories. The split uses 750 samples for optimization, 100 for validation, and 220 for held-out evaluation. Tasks include object replacement, removal, addition, attribute modification, and spatial movement.
 
