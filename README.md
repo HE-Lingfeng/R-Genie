@@ -2,9 +2,9 @@
 
 [![REditBench dataset on Hugging Face](https://img.shields.io/badge/Hugging%20Face-REditBench-FFD21E?logo=huggingface)](https://huggingface.co/datasets/hlf2001/REditBench)
 
-R-Genie is a 6.1B image editor built on Show-o for instructions that imply the target or operation. It infers the intended edit from the source image and instruction, grounds it in the relevant region, and uses that visual condition to guide discrete diffusion.
+R-Genie is an image editor for instructions that imply the target or operation. It infers the intended edit from the source image and instruction, grounds it in the relevant region, and uses that visual condition to guide a Show-o-based discrete diffusion decoder.
 
-![Explicit and implicit editing instructions and how R-Genie grounds an implicit edit](docs/images/motivation.svg)
+![Explicit and implicit editing instructions and how R-Genie grounds an implicit edit](docs/images/motivation.png)
 
 ## Method Overview
 
@@ -12,68 +12,29 @@ R-Genie is a 6.1B image editor built on Show-o for instructions that imply the t
 2. The Hierarchical Reasoning Module (HRM) refines these states with global visual context. The Reasoning-Attention Bridge (RAB) combines the target and edit states with local visual features and produces an attention map that initializes the inference mask.
 3. The discrete denoiser uses the resulting visual condition to reconstruct masked image tokens. Inference keeps the reasoning states latent throughout.
 
-![R-Genie pipeline from latent intention states through HRM and RAB to discrete diffusion](docs/images/architecture.svg)
+![R-Genie pipeline from latent intention states through HRM and RAB to discrete diffusion](docs/images/architecture.png)
 
 ## REditBench
 
-Download the [REditBench Parquet release on Hugging Face](https://huggingface.co/datasets/hlf2001/REditBench).
+[Download REditBench on Hugging Face](https://huggingface.co/datasets/hlf2001/REditBench). The Parquet release contains **11,082** samples, with **9,974** in the `train` split and **1,108** in the `test` split. Each sample pairs a source photograph and a reference edit with an English instruction. The dataset includes editing-operation and reasoning-category annotations, with pixel-level masks where available. All test instructions are implicit.
 
-REditBench contains 1,070 source-image, implicit-instruction, and target-image triples with pixel-level edit masks and annotations for editing operations and reasoning categories. The split uses 750 samples for optimization, 100 for validation, and 220 for held-out evaluation. Tasks include object replacement, removal, addition, attribute modification, and spatial movement.
+Examples cover recoloring, enlargement, shrinking, replacement, movement, removal, and anchored addition.
 
-![REditBench editing-operation and reasoning-category distributions with representative edits](docs/images/reditbench.svg)
+![Representative REditBench source images, implicit instructions, and reference edits](docs/images/reditbench.png)
 
-## Results
+## Qualitative Results
 
-### REditBench evaluation
+### Instruction-based editors
 
-The table shows selected baselines on the 220 held-out samples. Background L1 and L2 are computed outside the annotated edit region. The copy-input control has zero background error by construction.
+The comparison shows how different editors respond to the same implicit instructions. R-Genie's reasoning-attention maps are overlaid on the source images.
 
-| Method | CLIP Score ↑ | Background L1 ↓ | Background L2 ↓ | Aesthetic score ↑ | RISE-BS ↑ |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Copy input | 45.62 | 0.0000 | 0.0000 | 5.21 | 21.4 |
-| SEED-X | 60.79 | 0.0769 | 0.0363 | 4.56 | 62.5 |
-| SmartEdit | 60.98 | 0.0671 | 0.0245 | 4.67 | 62.7 |
-| ReasonEdit-S | 58.25 | 0.0734 | 0.0362 | 3.63 | 54.9 |
-| R-Genie | **62.14** | 0.0602 | 0.0201 | 4.64 | **64.0** |
+![R-Genie compared with InstructPix2Pix, MagicBrush, MGIE, and SmartEdit, with R-Genie attention maps](docs/images/editing-comparison.png)
 
-R-Genie reached **85.8% reasoning target accuracy (RTA)** and **73.5% edit success accuracy (ESA)**. The RAB attention map reached **78.6% pointing accuracy** and **0.614 mask IoU** against the pixel-level masks. The region changed in the output had an IoU of **0.417**, which fell to **0.372** when the inference mask was initialized randomly.
+### Unified multimodal models
 
-### External benchmarks
+The same instructions are used to compare R-Genie with unified multimodal models.
 
-Edit-SR measures the edit success rate on each external benchmark.
-
-| R-Genie training setting | RISEBench Edit-SR ↑ | ReasonEdit test Edit-SR ↑ |
-| --- | ---: | ---: |
-| MagicBrush pretraining only | 76.9% | 80.1% |
-| With REditBench fine-tuning | **80.5%** | **84.9%** |
-
-### Latent and explicit reasoning
-
-The REditBench comparison uses the same data, image resolution, and sampling budget. The explicit chain-of-thought (CoT) variant shares R-Genie's Phi-1.5 backbone and denoiser. Rewrite baselines use GPT-4o to make the target and operation explicit before editing.
-
-| Conditioning | RTA ↑ | ESA ↑ | Seconds per image ↓ |
-| --- | ---: | ---: | ---: |
-| GPT-4o rewrite + InstructPix2Pix | 70.9% | 63.6% | 28.2 |
-| GPT-4o rewrite + SmartEdit | 77.8% | 71.8% | 49.8 |
-| Explicit CoT (Phi-1.5) | 82.4% | 70.8% | 16.9 |
-| R-Genie (latent) | **85.8%** | **73.5%** | **14.7** |
-
-Runtime was measured on an RTX 4090 at 512 × 512 resolution, with 10 sampling steps and batch size 2.
-
-### Qualitative comparisons and ablation
-
-![Image editing results under implicit instructions for R-Genie and instruction-based baselines](docs/images/editing-comparison.svg)
-
-The full model increased ESA from **66.4%** with instruction-only Show-o fine-tuning to **73.5%** with hybrid alignment, HRM, and RAB. In pairwise human evaluations, R-Genie was preferred in 189/220 comparisons with InstructPix2Pix, 157/220 with OmniGen, and 215/220 with MGIE.
-
-<details>
-<summary>Unified multimodal models and component ablations</summary>
-
-![Qualitative comparison with unified multimodal understanding and generation models](docs/images/unified-model-comparison.svg)
-
-![Qualitative ablation comparing the full R-Genie model with component variants](docs/images/ablation.svg)
-
-</details>
+![R-Genie compared with VILA-U, Emu-3, OmniGen, and SEED-X on the same implicit instructions](docs/images/unified-model-comparison.png)
 
 ## Repository Structure
 
@@ -99,7 +60,7 @@ training/
 
 ## Data Format
 
-Place the editing dataset under `data/`:
+The training code expects the following layout under `data/`.
 
 ```text
 data/
