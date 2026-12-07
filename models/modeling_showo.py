@@ -13,12 +13,26 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+from pathlib import Path
+
 import torch
 import torch.nn.functional as F
 from transformers import AutoConfig
 from .modeling_utils import ConfigMixin, ModelMixin, register_to_config
 from .sampling import cosine_schedule, mask_by_random_topk
 from .phi import PhiForCausalLM
+
+SHOWO_TEXT_REPO = 'microsoft/phi-1_5'
+SHOWO_TEXT_REVISION = '77aa61eeac94fbf33d492b9f2744c98b42d5b5eb'
+
+
+def showo_text_assets(path=None):
+    # Older run configs can still refer to the formerly bundled tokenizer.
+    legacy = Path('hf_model/phi-1_5')
+    if not path or path == SHOWO_TEXT_REPO or (Path(path) == legacy and not legacy.is_dir()):
+        return SHOWO_TEXT_REPO, {'revision': SHOWO_TEXT_REVISION}
+    return path, {}
+
 
 class Showo(ModelMixin, ConfigMixin):
     _supports_gradient_checkpointing = True
@@ -38,12 +52,12 @@ class Showo(ModelMixin, ConfigMixin):
         super().__init__()
         self.vocab_size = vocab_size
         self.register_to_config(mask_token_id=vocab_size - 1)
-        llm_model_path = llm_model_path or './hf_model/phi-1_5'
+        source, options = showo_text_assets(llm_model_path)
         if load_from_showo:
-            config = AutoConfig.from_pretrained(llm_model_path)
+            config = AutoConfig.from_pretrained(source, **options)
             self.showo = PhiForCausalLM(config)
         else:
-            self.showo = PhiForCausalLM.from_pretrained(llm_model_path, attn_implementation='sdpa')
+            self.showo = PhiForCausalLM.from_pretrained(source, attn_implementation='sdpa', **options)
         self.showo.resize_token_embeddings(self.vocab_size)
         self.output_size = self.vocab_size
 

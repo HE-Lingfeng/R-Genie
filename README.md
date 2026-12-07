@@ -46,7 +46,7 @@ training/train_rgenie.py          Distributed training
 training/infer_rgenie.py          Inference with a trained checkpoint
 training/cache_qwen_features.py   Source-only Qwen3.5 feature extraction
 training/cache_edit_tokens.py     MAGVIT-v2 token extraction for training pairs
-scripts/prepare_reditbench.py     Parquet preprocessing
+training/prepare_reditbench.py    Parquet preprocessing
 ```
 
 ### Prepare the data and Show-o weights
@@ -58,15 +58,18 @@ python -m pip install -r requirements.txt
 hf download hlf2001/REditBench --repo-type dataset \
   --revision 73f60f5dc722a6daf75f113d4332bcc2663444c1 \
   --include 'data/*.parquet' --local-dir data/REditBench-parquet
-python -m scripts.prepare_reditbench --parquet data/REditBench-parquet
-python -m scripts.fetch_pretrained
+python -m training.prepare_reditbench --parquet data/REditBench-parquet
+hf download showlab/show-o config.json pytorch_model.safetensors \
+  --revision c2c6f548c00444432a97bc8fbbce7b2fd73fc9b5 --local-dir hf_model/show-o
+hf download showlab/magvitv2 config.json pytorch_model.safetensors \
+  --revision 5c3fa78f8b3523347c5cd1a4c97f3c4e96f33d5d --local-dir hf_model/magvitv2
 python -m torch.distributed.run --standalone --nproc_per_node=2 \
   --module training.cache_edit_tokens --data artifacts/reditbench \
   --manifests artifacts/reditbench/manifests --vq hf_model/magvitv2 \
   --output artifacts/reditbench/tokens
 ```
 
-Preparation takes a seeded 500-sample validation subset from the published training split and keeps the published test split intact.
+Preparation takes a seeded 500-sample validation subset from the published training split and keeps the published test split intact. On first use, Show-o loads its compatible tokenizer and decoder configuration from a pinned Hugging Face revision. The decoder weights come from the Show-o download above.
 
 ### Cache Qwen3.5 features
 

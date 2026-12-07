@@ -67,7 +67,7 @@ def main():
         if not param.requires_grad:
             param.data = param.data.to(torch.bfloat16)
     model.to(device).eval()
-    tokenizer, special = load_tokenizer(config.model.tokenizer_path)
+    tokenizer, special = load_tokenizer(config.model.get('tokenizer_path'))
     vq = MAGVITv2.from_pretrained(config.model.vq_path, low_cpu_mem_usage=False).to(device).eval()
     run_hash = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
 

@@ -110,7 +110,7 @@ def main():
     updates_per_epoch = math.ceil(len(loader) / accumulation)
     total_steps = updates_per_epoch * config.training.epochs
     seed_all(config.training.seed)
-    tokenizer, special = load_tokenizer(config.model.tokenizer_path)
+    tokenizer, special = load_tokenizer(config.model.get('tokenizer_path'))
     model = load_model(config).to(device)
     # Frozen base in BF16; trainable weights/Adam moments in FP32.
     for parameter in model.parameters():

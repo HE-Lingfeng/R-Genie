@@ -50,8 +50,11 @@ def image_tensor(path, resolution=256):
     return torch.from_numpy(array).permute(2, 0, 1) / 127.5 - 1
 
 
-def load_tokenizer(path):
-    tokenizer = AutoTokenizer.from_pretrained(path, padding_side='left', local_files_only=True)
+def load_tokenizer(path=None):
+    from models.modeling_showo import showo_text_assets
+
+    source, options = showo_text_assets(path)
+    tokenizer = AutoTokenizer.from_pretrained(source, padding_side='left', **options)
     tokenizer.add_special_tokens({'pad_token': '[PAD]'})
     tokens = ('<|soi|>', '<|eoi|>', '<|sov|>', '<|eov|>', '<|t2i|>', '<|mmu|>',
               '<|t2v|>', '<|v2v|>', '<|lvg|>')
@@ -102,7 +105,7 @@ def load_model(config):
     from models.editor import RGenieEditor
     require_weights(config.model.showo_path)
     showo, loading = Showo.from_pretrained(config.model.showo_path, low_cpu_mem_usage=False,
-                                         output_loading_info=True, llm_model_path=config.model.tokenizer_path)
+                                         output_loading_info=True, llm_model_path=config.model.get('tokenizer_path'))
     if any(loading.get(k) for k in ('missing_keys', 'unexpected_keys', 'mismatched_keys', 'error_msgs')):
         raise RuntimeError(f'Pretrained Show-o did not load exactly: {loading}')
     options = dict(dimension=config.model.dimension, heads=config.model.heads,

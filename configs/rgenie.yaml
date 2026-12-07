@@ -8,7 +8,6 @@ dataset:
   max_text_length: 128
 model:
   showo_path: hf_model/show-o
-  tokenizer_path: hf_model/phi-1_5
   vq_path: hf_model/magvitv2
   dimension: 256
   heads: 8
